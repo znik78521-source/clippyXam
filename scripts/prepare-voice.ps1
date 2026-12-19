@@ -4,7 +4,8 @@ New-Item -ItemType Directory -Force $root | Out-Null
 $zip = Join-Path $root 'piper.zip'
 Invoke-WebRequest 'https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_windows_amd64.zip' -OutFile $zip
 if ((Get-Item $zip).Length -ne 22477236) { throw 'Unexpected Piper archive size' }
-Expand-Archive $zip -DestinationPath $root -Force
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[System.IO.Compression.ZipFile]::ExtractToDirectory($zip, $root)
 Remove-Item $zip
 $exe = Get-ChildItem $root -Recurse -Filter piper.exe | Select-Object -First 1
 if (-not $exe) { throw 'Piper executable missing' }

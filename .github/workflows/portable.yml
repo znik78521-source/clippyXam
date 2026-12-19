@@ -33,9 +33,18 @@ jobs:
             Write-Output "::error title=Browser e2e failure::$detail"
             exit 1
           }
-      - run: npm run portable:win
+      - name: Build Windows portable
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force release | Out-Null
+          npm run portable:win 2>&1 | Tee-Object -FilePath release/portable-build.log
+          if ($LASTEXITCODE -ne 0) {
+            $detail = ((Get-Content release/portable-build.log -Tail 100) -join "%0A")
+            Write-Output "::error title=Portable build failure::$detail"
+            exit 1
+          }
       - name: Test real Russian offline speech
         timeout-minutes: 7
         shell: pwsh
@@ -169,6 +178,7 @@ jobs:
           path: |
             release/*.png
             release/*smoke.log
+            release/portable-build.log
             release/e2e.log
             release/russian-voice-test.wav
             test-results/

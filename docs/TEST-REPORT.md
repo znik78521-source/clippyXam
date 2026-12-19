@@ -1,8 +1,10 @@
 # Проверки 0.10.3 — FreeLLMAPI
 
-Локально: typecheck, logic tests, transport, native provider, key-vault and settings tests проходят после добавления FreeLLMAPI. Новые тесты проверяют `auto:fast`, фиксированные loopback endpoints desktop/server, отдельный ключ, явное подтверждение upstream-рисков и отказ браузерного режима обращаться к localhost. Windows packaged smoke и полный GitHub workflow ещё требуют повторного прохода для сборки 0.10.3.
+`npm run verify`, `npm run build`, targeted transport/native tests and `git diff --check` pass. Tests cover model-ID URL rejection, fixed desktop/server loopback endpoints, separate encrypted key storage, explicit upstream-billing acknowledgement, and browser refusal to call localhost. Windows CI passed typecheck, unit suites, Chromium E2E, portable packaging, real Piper synthesis, packaged smoke and portable launcher: [run 50445963353](https://github.com/znik78521-source/clippyXam/actions/runs/50445963353). The portable prerelease is published below.
 
-FreeLLMAPI upstream generation не выполнялась с пользовательским gateway/key; тариф зависит от самого gateway и его настроек. Это не заявляется как исправление ранее не диагностированного send-проблемы.
+FreeLLMAPI chat was not tested against a live gateway with a user key; upstream charges depend on that gateway's configuration. This is not claimed as a fix for the previously undiagnosed send issue. Windows CI also reported the existing motion/Piper checks; no real user machine microphone or audio QA was performed.
+
+**Portable 0.10.3:** [release page](https://github.com/znik78521-source/clippyXam/releases/tag/v0.10.3-portable), [EXE](https://github.com/znik78521-source/clippyXam/releases/download/v0.10.3-portable/clippyXam-0.10.3-win-x64-portable.exe), 123062730 bytes, SHA-256 `a1e7c49225ea5e448fe2a3be1b51208ec7e7c04e341319cb84e30f98dd246dc5`. Windows portable smoke passed. Prerelease is unsigned; PR #1 remains open.
 
 ---
 

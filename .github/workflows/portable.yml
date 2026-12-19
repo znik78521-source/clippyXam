@@ -115,7 +115,7 @@ jobs:
           $notes = @"
           ## Portable для Windows 10/11 x64 — без установщика
 
-          В 0.10.3 добавлена поддержка FreeLLMAPI: Windows desktop gateway на `127.0.0.1:31415` и локальный self-hosted endpoint на `127.0.0.1:3001`, фиксированный native-only transport, отдельный DPAPI ключ и model profiles `auto`/`auto:fast`/`auto:smart`. FreeLLMAPI сам маршрутизирует между upstream-ключами и custom endpoints; тариф зависит от настроек самого gateway и может быть платным. Нужны проверка upstream-настроек и отдельное явное подтверждение. Автоматического fallback Clippy между роутерами нет; OpenRouter остаётся default.
+          В 0.10.3 добавлена поддержка FreeLLMAPI: Windows desktop gateway на `127.0.0.1:31415` и локальный self-hosted endpoint на `127.0.0.1:3001`, фиксированный native-only transport, отдельный DPAPI ключ и model profiles **auto**/**auto:fast**/**auto:smart**. FreeLLMAPI сам маршрутизирует между upstream-ключами и custom endpoints; тариф зависит от настроек самого gateway и может быть платным. Нужны проверка upstream-настроек и отдельное явное подтверждение. Автоматического fallback Clippy между роутерами нет; OpenRouter остаётся default.
 
           В 0.10.2 добавлена поддержка Groq и TeamoRouter. OpenRouter `openrouter/free` остаётся стандартным маршрутом с нулевой ценой и без платного fallback. Groq — только при явном подтверждении и использовании Free tier: приложение не может проверить план или доступ каждой модели; на Developer tier ключ может тарифицироваться. TeamoRouter — отдельный pay-as-you-go провайдер и требует отдельного подтверждения; слово Free в имени модели не означает нулевую стоимость. Между роутерами нет автоматического fallback. Ключи хранятся раздельно.
 
@@ -160,7 +160,10 @@ jobs:
           "@
           $notes | Set-Content -Encoding utf8 release/release-notes.md
           gh release view $tag *> $null
-          if ($LASTEXITCODE -eq 0) { throw 'Release tag already exists; refusing to overwrite published binaries' }
+          if ($LASTEXITCODE -eq 0) {
+            Write-Output 'Release tag already exists; keeping the published portable binary unchanged.'
+            exit 0
+          }
           gh release create $tag $exe $sha release/PORTABLE-RU.md release/THIRD_PARTY_NOTICES.md --target ${{ github.sha }} --title 'clippyXam 0.10.3 — Windows x64 Portable' --notes-file release/release-notes.md --prerelease
           if ($LASTEXITCODE -ne 0) { throw 'GitHub release publishing failed' }
       - name: Report smoke failure diagnostics

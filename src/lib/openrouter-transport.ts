@@ -1,10 +1,13 @@
-import { ROUTER_ENDPOINTS, type RouterId } from "./routers";
+import { routerEndpoint, type FreeLLMAPIInstance, type RouterId } from "./routers";
+
 export interface NativeRequest {
   id: string;
   kind: "models" | "chat";
   router?: RouterId;
   paidOptIn?: boolean;
   groqFreeTierAcknowledged?: boolean;
+  freeLLMAPIUseAcknowledged?: boolean;
+  freellmapiInstance?: FreeLLMAPIInstance;
   key?: string;
   body?: unknown;
 }
@@ -19,28 +22,25 @@ export class TransportError extends Error {
       openrouter: "OpenRouter",
       groq: "Groq",
       teamorouter: "TeamoRouter",
+      freellmapi: "FreeLLMAPI",
     };
     const hosts: Record<RouterId, string> = {
       openrouter: "openrouter.ai",
       groq: "api.groq.com",
       teamorouter: "api.teamorouter.com",
+      freellmapi: "локальному FreeLLMAPI gateway",
     };
     const descriptions: Record<string, string> = {
       DNS: "Не удалось найти openrouter.ai через DNS. Проверь DNS и доступность сервиса в своей сети.",
       TLS: "Не прошла проверка HTTPS-сертификата OpenRouter. Проверь дату Windows, прокси и HTTPS-фильтрацию антивируса; защиту не отключай.",
-      PROXY:
-        "Прокси не пропускает соединение с OpenRouter. Проверь настройки прокси/VPN.",
+      PROXY: "Прокси не пропускает соединение с OpenRouter. Проверь настройки прокси/VPN.",
       OFFLINE: "Нет подключения к интернету.",
-      CONNECTION:
-        "Соединение с OpenRouter сброшено или отклонено. Проверь сеть, прокси/VPN и разрешение приложения в брандмауэре.",
-      NETWORK:
-        "Сетевой сбой при подключении к OpenRouter. Проверь доступ к openrouter.ai в этой сети.",
-      BROWSER:
-        "Браузер не смог обратиться к OpenRouter (сеть/CORS). В portable используется отдельный сетевой транспорт.",
-      INVALID_KEY:
-        "В ключе есть пробелы, переносы или нелатинские символы. Вставь только сам API-ключ OpenRouter.",
-      INVALID_REQUEST:
-        "Приложение отклонило некорректный формат запроса. Обнови portable и сообщи этот код ошибки.",
+      CONNECTION: "Соединение с OpenRouter сброшено или отклонено. Проверь сеть, прокси/VPN и разрешение приложения в брандмауэре.",
+      NETWORK: "Сетевой сбой при подключении к OpenRouter. Проверь доступ к openrouter.ai в этой сети.",
+      BROWSER: "Браузер не смог обратиться к OpenRouter (сеть/CORS). В portable используется отдельный сетевой транспорт.",
+      LOCAL_ONLY: "FreeLLMAPI подключается только из Windows portable через локальный native-транспорт; браузерный режим не обращается к localhost.",
+      INVALID_KEY: "В ключе есть пробелы, переносы или нелатинские символы. Вставь только сам API-ключ OpenRouter.",
+      INVALID_REQUEST: "Приложение отклонило некорректный формат запроса. Обнови portable и сообщи этот код ошибки.",
       TIMEOUT: "Соединение с OpenRouter не ответило вовремя.",
       RESPONSE_TOO_LARGE: "OpenRouter вернул слишком большой ответ.",
       BUSY: "Предыдущий сетевой запрос ещё завершается. Попробуй снова.",
@@ -50,7 +50,9 @@ export class TransportError extends Error {
       ? descriptions[code]
       : descriptions.NETWORK;
     super(
-      `[${Object.hasOwn(descriptions, code) ? code : "NETWORK"}] ${description.replaceAll("OpenRouter", names[router]).replaceAll("openrouter.ai", hosts[router])}`,
+      `[${Object.hasOwn(descriptions, code) ? code : "NETWORK"}] ${description
+        .replaceAll("OpenRouter", names[router])
+        .replaceAll("openrouter.ai", hosts[router])}`,
     );
   }
 }
@@ -60,15 +62,18 @@ export async function openRouterFetch(
   router: RouterId = "openrouter",
   paidOptIn = false,
   groqFreeTierAcknowledged = false,
+  freeLLMAPIUseAcknowledged = false,
+  freellmapiInstance: FreeLLMAPIInstance = "desktop",
 ): Promise<Pick<Response, "ok" | "status" | "json">> {
   const signal = init.signal;
   signal?.throwIfAborted();
   const bridge =
     typeof window !== "undefined" ? window.clippyDesktop : undefined;
   if (!bridge?.openRouterRequest || !bridge.openRouterCancel) {
+    if (router === "freellmapi") throw new TransportError("LOCAL_ONLY", router);
     try {
       return await fetch(
-        `${ROUTER_ENDPOINTS[router]}/${kind === "chat" ? "chat/completions" : "models"}`,
+        `${routerEndpoint(router)}/${kind === "chat" ? "chat/completions" : "models"}`,
         init,
       );
     } catch (error) {
@@ -94,6 +99,8 @@ export async function openRouterFetch(
       router,
       paidOptIn,
       groqFreeTierAcknowledged,
+      freeLLMAPIUseAcknowledged,
+      freellmapiInstance,
       ...(kind === "chat"
         ? {
             key: headers.get("Authorization")?.replace(/^Bearer /, ""),
@@ -110,8 +117,6 @@ export async function openRouterFetch(
       ]);
       signal?.throwIfAborted();
       if (result.error !== "BUSY" || busyRetries >= 6) break;
-      // A catalogue refresh or a just-cancelled native request may briefly own
-      // both transport slots. Queue instead of dropping the user's chat message.
       await Promise.race([
         new Promise<void>((resolve) =>
           setTimeout(resolve, Math.min(1000, 120 * 2 ** busyRetries)),
@@ -131,7 +136,7 @@ export async function openRouterFetch(
   } catch (error) {
     signal?.throwIfAborted();
     if (error instanceof TransportError) throw error;
-throw new TransportError("NETWORK", router);
+    throw new TransportError("NETWORK", router);
   } finally {
     signal?.removeEventListener("abort", aborted);
   }

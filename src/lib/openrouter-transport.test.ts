@@ -35,6 +35,49 @@ test("desktop uses IPC, never renderer fetch, and preserves HTTP status", async 
   assert.equal(r.status, 401);
   assert.equal(r.ok, false);
 });
+test("FreeLLMAPI is native-only and sends its unified key to the selected fixed local instance", async (t) => {
+  let calls = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    calls++;
+    throw new Error("renderer must not request loopback");
+  });
+  withBridge(t, {
+    openRouterRequest: async (input: any) => {
+      assert.equal(input.router, "freellmapi");
+      assert.equal(input.freellmapiInstance, "server");
+      assert.equal(input.freeLLMAPIUseAcknowledged, true);
+      assert.equal(input.key, "freellmapi-test-key");
+      assert.equal(input.body.model, "auto:fast");
+      assert.equal("provider" in input.body, false);
+      return { status: 200, data: { choices: [{ message: { content: "Ответ от gateway." } }] } };
+    },
+    openRouterCancel: async () => {},
+  });
+  const reply = await requestReply({
+    key: "freellmapi-test-key",
+    router: "freellmapi",
+    freellmapiInstance: "server",
+    freeLLMAPIUseAcknowledged: true,
+    model: "auto:fast",
+    character: characters[0],
+    intensity: "normal",
+    history: [],
+    signal: new AbortController().signal,
+  });
+  assert.equal(reply.text, "Ответ от gateway.");
+  assert.equal(calls, 0);
+});
+test("FreeLLMAPI refuses browser fallback rather than calling localhost from the renderer", async (t) => {
+  const fetchMock = t.mock.method(globalThis, "fetch", async () => {
+    throw new Error("must not fetch");
+  });
+  withBridge(t, {});
+  await assert.rejects(
+    () => openRouterFetch("chat", { method: "POST", body: "{}" }, "freellmapi"),
+    /LOCAL_ONLY/,
+  );
+  assert.equal(fetchMock.mock.callCount(), 0);
+});
 test("native catalogue request carries no key or body", async (t) => {
   withBridge(t, {
     openRouterRequest: async (input: any) => {

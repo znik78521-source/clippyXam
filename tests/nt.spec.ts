@@ -105,7 +105,7 @@ test("token removal and 401 force onboarding; router options are explicit and Op
   const routerOptions = await page
     .locator("#router option")
     .evaluateAll((nodes) => nodes.map((n) => (n as HTMLOptionElement).value));
-  expect(routerOptions).toEqual(["openrouter", "groq", "teamorouter"]);
+  expect(routerOptions).toEqual(["openrouter", "groq", "teamorouter", "freellmapi"]);
   const options = await page
     .locator("#model option")
     .evaluateAll((nodes) => nodes.map((n) => (n as HTMLOptionElement).value));
@@ -128,7 +128,35 @@ test("token removal and 401 force onboarding; router options are explicit and Op
     page.getByRole("dialog", { name: "Подключение к OpenRouter" }),
   ).toBeVisible();
 });
+test("FreeLLMAPI is a separately acknowledged local gateway and leaves failed browser sends in the draft", async ({
+  page,
+}) => {
+  await connect(page);
+  await settings(page);
+  await page.locator("#router").selectOption("freellmapi");
+  await expect(page.locator("#model")).toHaveValue("auto");
+  const billingAck = page.getByRole("checkbox", {
+    name: /Проверил upstream-ключи FreeLLMAPI/,
+  });
+  await expect(billingAck).not.toBeChecked();
+  await page.getByLabel("API-ключ FreeLLMAPI").fill("freellmapi-test-key");
+  await page.locator("#freellmapi-instance").selectOption("server");
+  await page.getByRole("button", { name: "Готово", exact: true }).click();
+  await expect(
+    page.getByText(/Подтверди, что настроил FreeLLMAPI только/),
+  ).toBeVisible();
+  await billingAck.check();
+  await page.getByRole("button", { name: "Готово", exact: true }).click();
+  await send(page, "Проверь FreeLLMAPI");
+  await expect(
+    page.getByRole("textbox", { name: "Сообщение маскоту" }),
+  ).toHaveValue("Проверь FreeLLMAPI");
+  await expect(
+    page.getByRole("button", { name: "Настройки", exact: true }),
+  ).toHaveAttribute("data-diagnostic", "true");
+});
 test("widget lives in settings, keeps caption controls and returns after settings cancel", async ({
+
   page,
 }) => {
   await connect(page);

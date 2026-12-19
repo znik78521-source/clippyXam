@@ -1,10 +1,10 @@
-# clippyXam 0.10.2 — нейрохам, NT Portable
+# clippyXam 0.10.3 — нейрохам, NT Portable
 
 Минимальная серая NT-рамка, оригинальные Clippy/Rover/Merlin, реплика, поле Enter, микрофон и настройки. Грубый комедийный персонаж с мягким режимом, не системный администратор: не наблюдает экран и не выполняет угрозы «снести Windows».
 
 ## Запуск
 
-[GitHub Releases](https://github.com/znik78521-source/clippyXam/releases): `clippyXam-0.10.2-win-x64-portable.exe`, Windows 10/11 x64. Без установщика, Node.js и npm. Не скачивай Source code ZIP вместо приложения. Инструкция: [PORTABLE-RU.md](PORTABLE-RU.md).
+[GitHub Releases](https://github.com/znik78521-source/clippyXam/releases): `clippyXam-0.10.3-win-x64-portable.exe`, Windows 10/11 x64. Без установщика, Node.js и npm. Не скачивай Source code ZIP вместо приложения. Инструкция: [PORTABLE-RU.md](PORTABLE-RU.md).
 
 EXE распаковывается во временную папку; данные — рядом в `clippyXam-data`. Нужна папка с правом записи, не администратор. Предварительная версия без цифровой подписи: сверяй источник/SHA-256, не отключай защиту Windows вслепую.
 
@@ -13,6 +13,12 @@ EXE распаковывается во временную папку; данн�
 OpenRouter `openrouter/free` остаётся стандартным, нулевой по цене маршрутом без платного fallback. Добавлены явные настройки Groq и TeamoRouter, отдельные endpoint-маршруты и отдельное DPAPI-хранение ключей. Groq требует явного подтверждения аккаунта Free tier; приложение не может проверить план или доступность каждого model ID. TeamoRouter — pay-as-you-go, выключен по умолчанию и требует отдельного подтверждения оплаты. Между провайдерами fallback не выполняется.
 
 Это обновление не заявляет исправление всех возможных сбоев отправки: генерация с пользовательскими ключами не проверяется CI. Если отправка завершается без ответа, смотри диагностику в Настройки → Подключение.
+
+## Новое в 0.10.3 — FreeLLMAPI
+
+Добавлен FreeLLMAPI как отдельный локальный OpenAI-compatible gateway. Поддержаны официальные Windows desktop endpoint `127.0.0.1:31415` и локальный self-hosted endpoint `127.0.0.1:3001`; запросы идут только через Electron native transport, не из браузера. По умолчанию модель `auto`; доступны также `auto:fast`, `auto:smart` и ID из gateway каталога. Unified key хранится отдельно и шифруется DPAPI.
+
+FreeLLMAPI — маршрутизатор, а не гарантия бесплатности: он может использовать настроенные upstream-ключи, собственный fallback и custom endpoints. Отдельно включается подтверждением; проверь upstream-настройки и тарифы самого gateway. Clippy отправляет запрос только в выбранный FreeLLMAPI и не делает автоматический fallback между своими роутерами. OpenRouter остаётся default.
 
 ## Новое в 0.10 — сценки и шутки
 

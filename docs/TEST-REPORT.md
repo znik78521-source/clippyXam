@@ -1,3 +1,11 @@
+# Проверки 0.10.3 — FreeLLMAPI
+
+Локально: typecheck, logic tests, transport, native provider, key-vault and settings tests проходят после добавления FreeLLMAPI. Новые тесты проверяют `auto:fast`, фиксированные loopback endpoints desktop/server, отдельный ключ, явное подтверждение upstream-рисков и отказ браузерного режима обращаться к localhost. Windows packaged smoke и полный GitHub workflow ещё требуют повторного прохода для сборки 0.10.3.
+
+FreeLLMAPI upstream generation не выполнялась с пользовательским gateway/key; тариф зависит от самого gateway и его настроек. Это не заявляется как исправление ранее не диагностированного send-проблемы.
+
+---
+
 # Проверки 0.10.2 — поддержка маршрутов Groq и TeamoRouter
 
 Локально: `npm run check`, `npm test` (80/80), native key-vault/provider/preferences tests (22/22), `npm run build` прошли. Тесты подтверждают fixed endpoints, строгие model allowlists, отдельные зашифрованные ключи, ручные opt-in флаги, отсутствие provider-переключения и сохранение OpenRouter zero-price guard. Точный доступ конкретных Groq-моделей в аккаунтах Free не гарантирован документацией и не проверяется приложением; реальный запрос пользовательским ключом не выполнялся. Windows portable/package smoke и GitHub Actions ещё должны пройти перед публикацией.

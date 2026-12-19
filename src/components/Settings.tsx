@@ -8,12 +8,14 @@ import type { useFreeModels } from "../lib/useFreeModels";
 import { DEFAULT_MODEL } from "../lib/chat";
 import type { CharacterId, Intensity } from "../lib/characters";
 import type { CompanionPreferences } from "../lib/preferences";
-import { ROUTERS, ROUTER_MODELS, routerModelAllowed, type RouterId } from "../lib/routers";
+import { FREELLMAPI_ENDPOINTS, ROUTERS, ROUTER_MODELS, routerModelAllowed, type FreeLLMAPIInstance, type RouterId } from "../lib/routers";
 export interface SettingsData {
   character: CharacterId;
   router: RouterId;
   teamorouterPaidAcknowledged: boolean;
   groqFreeTierAcknowledged: boolean;
+  freeLLMAPIUseAcknowledged: boolean;
+  freellmapiInstance: FreeLLMAPIInstance;
   intensity: Intensity;
   sound: boolean;
   widget: boolean;
@@ -67,11 +69,14 @@ export default function Settings({
   const routeModels =
     draft.router === "openrouter"
       ? modelCatalog.models
-      : ROUTER_MODELS[draft.router];
+      : draft.router === "freellmapi"
+        ? []
+        : ROUTER_MODELS[draft.router];
   const routeKeyInfo = {
     openrouter: { placeholder: "sk-or-v1-…", name: "OpenRouter", url: "https://openrouter.ai/keys" },
     groq: { placeholder: "gsk_…", name: "Groq", url: "https://console.groq.com/keys" },
     teamorouter: { placeholder: "tr-…", name: "TeamoRouter", url: "https://teamorouter.com/dashboard?tab=api-keys" },
+    freellmapi: { placeholder: "freellmapi-…", name: "FreeLLMAPI", url: "https://github.com/tashfeenahmed/freellmapi" },
   }[draft.router];
   const saveRef = useRef(onSave);
   saveRef.current = onSave;
@@ -87,6 +92,7 @@ export default function Settings({
         !routerModelAllowed(value.router, value.model.trim()) ||
         (value.router === "teamorouter" && !value.teamorouterPaidAcknowledged) ||
         (value.router === "groq" && !value.groqFreeTierAcknowledged) ||
+        (value.router === "freellmapi" && !value.freeLLMAPIUseAcknowledged) ||
         (value.ttsProvider === "openai" && !value.ttsKey.trim())
       ) {
         if (active.current)
@@ -95,7 +101,9 @@ export default function Settings({
               ? "TeamoRouter тарифицируется: прочитай предупреждение и явно подтверди использование."
               : value.router === "groq"
                 ? "Для Groq подтверди, что аккаунт останется на бесплатном Free tier."
-                : "Укажи бесплатную модель и, для платного TTS, отдельный ключ.",
+                : value.router === "freellmapi"
+                  ? "Подтверди, что настроил FreeLLMAPI только с желаемыми upstream-провайдерами и принимаешь возможную тарификацию."
+                  : "Укажи бесплатную модель и, для платного TTS, отдельный ключ.", 
           );
         return false;
       }
@@ -357,7 +365,7 @@ export default function Settings({
             value={draft.router}
             onChange={(event) => {
               const router = event.target.value as RouterId;
-              const model = router === "openrouter" ? DEFAULT_MODEL : ROUTER_MODELS[router][0].id;
+              const model = router === "openrouter" ? DEFAULT_MODEL : router === "freellmapi" ? "auto" : ROUTER_MODELS[router][0].id;
               setDraft({
                 ...draft,
                 router,
@@ -410,6 +418,35 @@ export default function Settings({
               </label>
             </>
           )}
+          {draft.router === "freellmapi" && (
+            <>
+              <p className="field-help" role="alert">
+                FreeLLMAPI — gateway, а не отдельный бесплатный provider. Его внутренний fallback следует вашей настройке upstream-ключей и может тарифицироваться, особенно если включены платные или custom endpoints. Этот клиент не может ограничить расходы внутри gateway и не переключается на него сам.
+              </p>
+              <label className="field-label" htmlFor="freellmapi-instance">
+                Где запущен FreeLLMAPI
+              </label>
+              <select
+                id="freellmapi-instance"
+                value={draft.freellmapiInstance}
+                onChange={(event) => setDraft({ ...draft, freellmapiInstance: event.target.value as FreeLLMAPIInstance })}
+              >
+                <option value="desktop">Официальное Windows-приложение — 127.0.0.1:31415</option>
+                <option value="server">Локальный self-hosted сервер — 127.0.0.1:3001</option>
+              </select>
+              <p className="field-help">
+                Адрес: <code>{FREELLMAPI_ENDPOINTS[draft.freellmapiInstance]}</code>. Подключение только к этим фиксированным loopback endpoints через Windows portable. Никакие запросы к localhost из браузера не выполняются. Ключ — unified key из панели FreeLLMAPI; документация: <a href="https://github.com/tashfeenahmed/freellmapi" target="_blank" rel="noreferrer">FreeLLMAPI ↗</a>.
+              </p>
+              <label className="behavior-option">
+                <input
+                  type="checkbox"
+                  checked={draft.freeLLMAPIUseAcknowledged}
+                  onChange={(event) => setDraft({ ...draft, freeLLMAPIUseAcknowledged: event.target.checked })}
+                />
+                Проверил upstream-ключи FreeLLMAPI и принимаю, что они могут тарифицироваться
+              </label>
+            </>
+          )}
           <label className="field-label" htmlFor="api-key">
             API-ключ {routeKeyInfo.name}
           </label>
@@ -438,27 +475,49 @@ export default function Settings({
             DPAPI. При переносе portable на другой компьютер ключ может
             потребовать повторного ввода.
           </p>
-          <label className="field-label" htmlFor="model">
-            Модель {draft.router === "teamorouter" ? "(тарификация по тарифу)" : ""}
-          </label>
-          <select id="model" value={draft.model} onChange={(event) => setDraft({ ...draft, model: event.target.value })}>
-            {draft.router === "openrouter" && <option value={DEFAULT_MODEL}>OpenRouter Free — стандартный бесплатный маршрут</option>}
-            {draft.router === "openrouter" && !modelCatalog.models.some((m) => m.id === draft.model) && draft.model !== DEFAULT_MODEL && <option value={draft.model}>{draft.model} — нет в текущем каталоге</option>}
-            {draft.router === "openrouter" ? (
-              <>
-                <optgroup label="Компактные — приоритет скорости">
-                  {routeModels.filter((m) => m.group === "fast" ).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                </optgroup>
-                <optgroup label="Другие бесплатные — резерв">
-                  {routeModels.filter((m) => m.group === "reserve").map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-                </optgroup>
-              </>
-            ) : (
-              <optgroup label={draft.router === "groq" ? "Модели Groq (проверь Free tier)" : "Модели TeamoRouter (могут быть платными)"}>
-                {routeModels.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
-              </optgroup>
-            )}
-          </select>
+          {draft.router === "freellmapi" ? (
+            <>
+              <label className="field-label" htmlFor="model">
+                Модель или профиль FreeLLMAPI
+              </label>
+              <input
+                id="model"
+                autoComplete="off"
+                spellCheck={false}
+                maxLength={160}
+                value={draft.model}
+                onChange={(event) => setDraft({ ...draft, model: event.target.value })}
+                placeholder="auto"
+              />
+              <p className="field-help">
+                `auto` — внутренний выбор FreeLLMAPI; также поддерживаются его профили (например, `auto:fast`) и ID из каталога этого gateway. Clippy отправляет только один запрос выбранному gateway и не пытается отправлять его другому роутеру.
+              </p>
+            </>
+          ) : (
+            <>
+              <label className="field-label" htmlFor="model">
+                Модель {draft.router === "teamorouter" ? "(тарификация по тарифу)" : ""}
+              </label>
+              <select id="model" value={draft.model} onChange={(event) => setDraft({ ...draft, model: event.target.value })}>
+                {draft.router === "openrouter" && <option value={DEFAULT_MODEL}>OpenRouter Free — стандартный бесплатный маршрут</option>}
+                {draft.router === "openrouter" && !modelCatalog.models.some((m) => m.id === draft.model) && draft.model !== DEFAULT_MODEL && <option value={draft.model}>{draft.model} — нет в текущем каталоге</option>}
+                {draft.router === "openrouter" ? (
+                  <>
+                    <optgroup label="Компактные — приоритет скорости">
+                      {routeModels.filter((m) => m.group === "fast" ).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    </optgroup>
+                    <optgroup label="Другие бесплатные — резерв">
+                      {routeModels.filter((m) => m.group === "reserve").map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                    </optgroup>
+                  </>
+                ) : (
+                  <optgroup label={draft.router === "groq" ? "Модели Groq (проверь Free tier)" : "Модели TeamoRouter (могут быть платными)"}>
+                    {routeModels.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+                  </optgroup>
+                )}
+              </select>
+            </>
+          )}
           {draft.router === "openrouter" ? (
             <>
               <button type="button" disabled={modelCatalog.loading} onClick={() => void modelCatalog.refresh()}>
@@ -478,6 +537,10 @@ export default function Settings({
                 между провайдерами не переключаются.
               </p>
             </>
+          ) : draft.router === "freellmapi" ? (
+            <p className="field-help">
+              Clippy отправляет запрос только в локальный FreeLLMAPI и не переключает провайдер. Внутренний выбор и fallback выполняются самим gateway согласно его настройкам.
+            </p>
           ) : (
             <p className="field-help">
               Автопереключение отключено: запрос останется только у выбранного

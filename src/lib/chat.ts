@@ -2,7 +2,7 @@ import { comedyPrompt } from "./comedy";
 import { openRouterFetch, TransportError } from "./openrouter-transport";
 import type { Character, Intensity, Message, Reply } from "./characters";
 import { isInsult } from "./behavior";
-import { routerModelAllowed, type RouterId } from "./routers";
+import { routerModelAllowed, type FreeLLMAPIInstance, type RouterId } from "./routers";
 
 import {
   fallbackCandidates,
@@ -133,6 +133,8 @@ export async function requestReply(options: {
   router?: RouterId;
   teamorouterPaidAcknowledged?: boolean;
   groqFreeTierAcknowledged?: boolean;
+  freeLLMAPIUseAcknowledged?: boolean;
+  freellmapiInstance?: FreeLLMAPIInstance;
   character: Character;
   intensity: Intensity;
   history: Message[];
@@ -168,6 +170,8 @@ export async function requestReply(options: {
     throw new Error("TeamoRouter тарифицируется. Подтверди платное использование в настройках.");
   if (router === "groq" && options.groqFreeTierAcknowledged !== true)
     throw new Error("Для Groq подтверди использование аккаунта на бесплатном Free tier.");
+  if (router === "freellmapi" && options.freeLLMAPIUseAcknowledged !== true)
+    throw new Error("Перед подключением FreeLLMAPI подтверди настройки его upstream-провайдеров и возможные списания.");
   const tone = {
     soft: "Мягкий режим: добрый юмор, без мата, оскорблений и грубых жестов.",
     normal:
@@ -223,7 +227,7 @@ export async function requestReply(options: {
     // Bound each model INCLUDING body parsing, while retaining the owner's overall deadline.
     const timeout = setTimeout(
       () => controller.abort("model-timeout"),
-      options.attemptTimeoutMs ?? 15000,
+      options.attemptTimeoutMs ?? (router === "freellmapi" ? 30000 : 15000),
     );
     try {
       const instruction =
@@ -267,7 +271,13 @@ export async function requestReply(options: {
             : {}),
           messages,
         }),
-      }, router, router === "teamorouter" && options.teamorouterPaidAcknowledged === true, router === "groq" && options.groqFreeTierAcknowledged === true);
+      },
+        router,
+        router === "teamorouter" && options.teamorouterPaidAcknowledged === true,
+        router === "groq" && options.groqFreeTierAcknowledged === true,
+        router === "freellmapi" && options.freeLLMAPIUseAcknowledged === true,
+        options.freellmapiInstance,
+      );
       const data = await response.json().catch(() => null);
       if (!response.ok || data?.error) {
         const status = !response.ok

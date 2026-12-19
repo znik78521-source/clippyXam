@@ -35,16 +35,19 @@ test("each provider key is encrypted in its own file and cannot overwrite anothe
     f.vault.save("or-secret", "openrouter"),
     f.vault.save("groq-secret", "groq"),
     f.vault.save("teamo-secret", "teamorouter"),
+    f.vault.save("freellmapi-secret", "freellmapi"),
   ]);
   assert.deepEqual(
     [
       (await f.vault.load("openrouter")).key,
       (await f.vault.load("groq")).key,
       (await f.vault.load("teamorouter")).key,
+      (await f.vault.load("freellmapi")).key,
     ],
-    ["or-secret", "groq-secret", "teamo-secret"],
+    ["or-secret", "groq-secret", "teamo-secret", "freellmapi-secret"],
   );
   assert.deepEqual((await fs.readdir(f.directory)).sort(), [
+    "freellmapi-key.bin",
     "groq-key.bin",
     "openrouter-key.bin",
     "teamorouter-key.bin",

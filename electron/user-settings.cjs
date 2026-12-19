@@ -8,7 +8,7 @@ function sanitizeSettings(input) {
     character: ["clippy", "rover", "merlin"],
     intensity: ["soft", "normal", "wild"],
     ttsProvider: ["local", "system"],
-    router: ["openrouter", "groq", "teamorouter"],
+    router: ["openrouter", "groq", "teamorouter", "freellmapi"],
   }))
     if (values.includes(input[key])) out[key] = input[key];
   for (const key of [
@@ -19,12 +19,14 @@ function sanitizeSettings(input) {
     "authoredClippy",
     "teamorouterPaidAcknowledged",
     "groqFreeTierAcknowledged",
+    "freeLLMAPIUseAcknowledged",
   ])
     if (typeof input[key] === "boolean") out[key] = input[key];
   const modelLists = {
     openrouter: /^(?:openrouter\/free|[a-zA-Z0-9_.-]+\/[a-zA-Z0-9_./-]+:free)$/,
     groq: /^(?:openai\/gpt-oss-(?:20b|120b|safeguard-20b)|qwen\/qwen3\.8-27b)$/,
     teamorouter: /^(?:deepseek-v4-flash-free)$/,
+    freellmapi: /^(?![a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,159}$/,
   };
   const router = out.router || "openrouter";
   if (
@@ -33,6 +35,8 @@ function sanitizeSettings(input) {
     modelLists[router].test(input.model)
   )
     out.model = input.model;
+  if (["desktop", "server"].includes(input.freellmapiInstance))
+    out.freellmapiInstance = input.freellmapiInstance;
   if (Number.isFinite(input.rate) && input.rate >= 0.7 && input.rate <= 1.8)
     out.rate = input.rate;
   const safeString = (v) =>

@@ -6,6 +6,8 @@ export type SavedSettings = Partial<
     | "router"
     | "teamorouterPaidAcknowledged"
     | "groqFreeTierAcknowledged"
+    | "freeLLMAPIUseAcknowledged"
+    | "freellmapiInstance"
     | "intensity"
     | "sound"
     | "model"
@@ -27,6 +29,8 @@ export function publicSettings(s: SettingsData): SavedSettings {
     router: s.router,
     teamorouterPaidAcknowledged: s.teamorouterPaidAcknowledged,
     groqFreeTierAcknowledged: s.groqFreeTierAcknowledged,
+    freeLLMAPIUseAcknowledged: s.freeLLMAPIUseAcknowledged,
+    freellmapiInstance: s.freellmapiInstance,
     intensity: s.intensity,
     sound: s.sound,
     model: s.model,

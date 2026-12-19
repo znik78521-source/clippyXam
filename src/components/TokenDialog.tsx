@@ -24,6 +24,13 @@ const onboarding: Record<RouterId, { name: string; url: string; link: string; pl
     placeholder: "API-ключ TeamoRouter",
     note: "TeamoRouter тарифицируется по использованию. Даже модель со словом Free в названии может иметь ненулевую цену. Проверь тариф и подтверждение платного использования в настройках.",
   },
+  freellmapi: {
+    name: "FreeLLMAPI",
+    url: "https://github.com/tashfeenahmed/freellmapi",
+    link: "github.com/tashfeenahmed/freellmapi",
+    placeholder: "freellmapi-…",
+    note: "Вставь unified key из локальной панели FreeLLMAPI. Это gateway: платные или custom upstream-ключи могут списывать деньги, а сам gateway выполняет собственное внутреннее маршрутизирование. Для продолжения подтверди настройки gateway в разделе Подключение.",
+  },
 };
 export default function TokenDialog({
   router,

@@ -4,6 +4,11 @@ const ROUTERS = {
   openrouter: "https://openrouter.ai/api/v1",
   groq: "https://api.groq.com/openai/v1",
   teamorouter: "https://api.teamorouter.com/v1",
+  freellmapi: "",
+};
+const FREELLMAPI_BASES = {
+  desktop: "http://127.0.0.1:31415/v1",
+  server: "http://127.0.0.1:3001/v1",
 };
 const GROQ_MODELS = new Set([
   "openai/gpt-oss-20b",
@@ -59,10 +64,15 @@ function validate(input) {
   } else if (router === "groq") {
     if (!input.groqFreeTierAcknowledged || !GROQ_MODELS.has(b.model) || b.provider)
       throw new Error("INVALID_REQUEST");
+  } else if (router === "teamorouter") {
+    if (!input.paidOptIn || !TEAMOROUTER_MODELS.has(b.model) || b.provider)
+      throw new Error("INVALID_REQUEST");
   } else if (
-    !input.paidOptIn ||
-    !TEAMOROUTER_MODELS.has(b.model) ||
-    b.provider
+    router === "freellmapi" &&
+    (!input.freeLLMAPIUseAcknowledged ||
+      !/^(?![a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[a-zA-Z0-9][a-zA-Z0-9_.:/-]{0,159}$/.test(b.model) ||
+      b.provider ||
+      ![undefined, "desktop", "server"].includes(input.freellmapiInstance))
   ) {
     throw new Error("INVALID_REQUEST");
   }
@@ -91,8 +101,12 @@ function validate(input) {
       : {}),
   });
   if (Buffer.byteLength(body) > 256 * 1024) throw new Error("INVALID_REQUEST");
+  const base = router === "freellmapi"
+    ? FREELLMAPI_BASES[input.freellmapiInstance || "desktop"]
+    : ROUTERS[router];
+  if (!base) throw new Error("INVALID_REQUEST");
   return {
-    url: `${ROUTERS[router]}/chat/completions`,
+    url: `${base}/chat/completions`,
     init: {
       method: "POST",
       headers: {
@@ -143,7 +157,10 @@ function createOpenRouter({ fetchImpl, timeoutMs = 17000 }) {
       if (active.has(input.id) || active.size >= 4) return { error: "BUSY" };
       const controller = new AbortController();
       active.set(input.id, controller);
-      const timer = setTimeout(() => controller.abort("TIMEOUT"), timeoutMs);
+      const requestTimeout = input.router === "freellmapi"
+        ? Math.max(timeoutMs, 35000)
+        : timeoutMs;
+      const timer = setTimeout(() => controller.abort("TIMEOUT"), requestTimeout);
       try {
         const response = await fetchImpl(request.url, {
           ...request.init,

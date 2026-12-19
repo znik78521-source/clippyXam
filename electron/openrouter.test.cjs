@@ -77,6 +77,44 @@ test("Groq and TeamoRouter use separate fixed endpoints, strict model lists, and
   assert.deepEqual(await t.request({ ...teamo, id: "provider-3", router: "arbitrary", paidOptIn: true }), { error: "INVALID_REQUEST" });
   assert.equal(urls.length, 2);
 });
+test("FreeLLMAPI only accepts acknowledged auto/model IDs and two fixed loopback endpoints", async () => {
+  const urls = [];
+  const t = createOpenRouter({
+    fetchImpl: async (url, init) => {
+      urls.push(url);
+      assert.equal(init.headers.Authorization, "Bearer freellmapi-test-key");
+      const body = JSON.parse(init.body);
+      assert.equal(body.model, "auto:fast");
+      assert.equal("provider" in body, false);
+      return Response.json({ choices: [] });
+    },
+  });
+  const input = chat({
+    router: "freellmapi",
+    freeLLMAPIUseAcknowledged: true,
+    freellmapiInstance: "desktop",
+    key: "freellmapi-test-key",
+    body: {
+      model: "auto:fast",
+      max_tokens: 2048,
+      messages: [{ role: "user", content: "Привет" }],
+    },
+  });
+  assert.equal((await t.request(input)).status, 200);
+  assert.equal((await t.request({ ...input, id: "server-1", freellmapiInstance: "server" })).status, 200);
+  assert.deepEqual(urls, [
+    "http://127.0.0.1:31415/v1/chat/completions",
+    "http://127.0.0.1:3001/v1/chat/completions",
+  ]);
+  for (const invalid of [
+    { ...input, id: "no-ack", freeLLMAPIUseAcknowledged: false },
+    { ...input, id: "custom-url", body: { ...input.body, model: "http://evil.test" } },
+    { ...input, id: "custom-port", freellmapiInstance: "remote" },
+    { ...input, id: "paid-param", body: { ...input.body, provider: { max_price: { prompt: 0, completion: 0 } } } },
+  ])
+    assert.deepEqual(await t.request(invalid), { error: "INVALID_REQUEST" });
+  assert.equal(urls.length, 2);
+});
 test("public model list has no API-key header even if caller supplies key", async () => {
   const transport = createOpenRouter({
     fetchImpl: async (url, init) => {

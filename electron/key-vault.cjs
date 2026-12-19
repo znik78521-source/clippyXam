@@ -10,6 +10,7 @@ function createKeyVault({
     openrouter: path.join(directory, "openrouter-key.bin"),
     groq: path.join(directory, "groq-key.bin"),
     teamorouter: path.join(directory, "teamorouter-key.bin"),
+    freellmapi: path.join(directory, "freellmapi-key.bin"),
   };
   const getFile = (router = "openrouter") => {
     if (!Object.hasOwn(files, router)) throw new Error("Unknown key provider");

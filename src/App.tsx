@@ -73,6 +73,8 @@ export default function App() {
     router: "openrouter",
     teamorouterPaidAcknowledged: false,
     groqFreeTierAcknowledged: false,
+    freeLLMAPIUseAcknowledged: false,
+    freellmapiInstance: "desktop",
     intensity: "wild",
     sound: localVoiceAvailable,
     widget: false,
@@ -94,6 +96,7 @@ export default function App() {
     openrouter: "",
     groq: "",
     teamorouter: "",
+    freellmapi: "",
   });
   const routerKeysRef = useRef(routerKeys);
   const [keyLoaded, setKeyLoaded] = useState(
@@ -104,13 +107,13 @@ export default function App() {
     const bridge = window.clippyDesktop;
     if (!bridge?.loadSavedKey) return;
     void Promise.all(
-      (["openrouter", "groq", "teamorouter"] as const).map(async (router) =>
+      (["openrouter", "groq", "teamorouter", "freellmapi"] as const).map(async (router) =>
         [router, await bridge.loadSavedKey!(router)] as const,
       ),
     )
       .then((entries) => {
         if (!active) return;
-        const keys = { openrouter: "", groq: "", teamorouter: "" };
+        const keys = { openrouter: "", groq: "", teamorouter: "", freellmapi: "" };
         for (const [router, result] of entries) {
           keys[router] = result.key;
           if (result.warning) setToast(result.warning);
@@ -586,7 +589,7 @@ export default function App() {
         controller.signal.aborted
           ? "Ответ задержался. Попробуй ещё раз."
           : cause instanceof TypeError
-            ? `Не удалось связаться с ${settings.router === "teamorouter" ? "TeamoRouter" : settings.router === "groq" ? "Groq" : "OpenRouter"}. Проверь интернет и доступность сервиса.`
+            ? `Не удалось связаться с ${settings.router === "teamorouter" ? "TeamoRouter" : settings.router === "groq" ? "Groq" : settings.router === "freellmapi" ? "FreeLLMAPI" : "OpenRouter"}. Проверь интернет и доступность сервиса.`
             : cause instanceof Error
               ? cause.message
               : "Не удалось получить ответ.",

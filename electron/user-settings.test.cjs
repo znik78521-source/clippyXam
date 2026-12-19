@@ -87,6 +87,29 @@ test("0.7 preferences migrate to standard free router and faster speech once; ne
   assert.equal((await f.store.load()).settings.model, "qwen/qwen3-4b:free");
   assert.equal((await f.store.load()).settings.rate, 1.5);
 });
+test("FreeLLMAPI settings preserve only the explicit local instance, safe model ID and billing acknowledgement", async (t) => {
+  const safe = sanitizeSettings({
+    router: "freellmapi",
+    model: "auto:fast",
+    freellmapiInstance: "server",
+    freeLLMAPIUseAcknowledged: true,
+    apiBaseUrl: "http://evil.test",
+  });
+  assert.deepEqual(safe, {
+    router: "freellmapi",
+    model: "auto:fast",
+    freellmapiInstance: "server",
+    freeLLMAPIUseAcknowledged: true,
+  });
+  assert.equal(
+    sanitizeSettings({ router: "freellmapi", model: "http://evil.test" }).model,
+    undefined,
+  );
+  assert.equal(
+    sanitizeSettings({ router: "freellmapi", freellmapiInstance: "remote" }).freellmapiInstance,
+    undefined,
+  );
+});
 test("new Clippy preference round-trips without opting other characters into unbuilt art", async (t) => {
   const f = await fixture(t);
   await f.store.save({ authoredClippy: true, character: "rover" });
